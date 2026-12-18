@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project
+        xmlns="http://maven.apache.org/POM/4.1.0"
+>
+
+    <parent>
+        <artifactId>jsc-java</artifactId>
+    </parent>
+
+    <artifactId>jsc-ffm</artifactId>
+
+    <properties>
+        <webkit.src.dir>${webkit.cache.dir}/${webkit.tag}-src</webkit.src.dir>
+        <jsc.include.dir>${project.build.directory}/include/JavaScriptCore</jsc.include.dir>
+        <webkit.already.cloned>false</webkit.already.cloned>
+    </properties>
+
+    <profiles>
+        <profile>
+            <id>skip-webkit-clone</id>
+            <activation>
+                <file>
+                    <exists>${webkit.src.dir}/.git/HEAD</exists>
+                </file>
+            </activation>
+            <properties>
+                <webkit.already.cloned>true</webkit.already.cloned>
+            </properties>
+        </profile>
+    </profiles>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-maven-plugin.version}</version>
+                <executions>
+                    <!-- 1. Clone only metadata -->
+                    <execution>
+                        <id>clone-webkit-headers</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>git</executable>
+                            <arguments>
+                                <argument>clone</argument>
+                                <argument>--depth</argument>
+                                <argument>1</argument>
+                                <argument>--filter=blob:none</argument>
+                                <argument>--sparse</argument>
+                                <argument>--branch</argument>
+                                <argument>${webkit.tag}</argument>
+                                <argument>${webkit.repo.url}</argument>
+                                <argument>${webkit.src.dir}</argument>
+                            </arguments>
+                            <skip>${webkit.already.cloned}</skip>
+                        </configuration>
+                    </execution>
+
+                    <!-- 2. Checkout ONLY the C API directory -->
+                    <execution>
+                        <id>sparse-checkout-headers</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <workingDirectory>${webkit.src.dir}</workingDirectory>
+                            <executable>git</executable>
+                            <arguments>
+                                <argument>sparse-checkout</argument>
+                                <argument>set</argument>
+                                <argument>Source/JavaScriptCore/API</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+
+                    <!-- 3. Copy public headers into target/include/JavaScriptCore -->
+                    <execution>
+                        <id>copy-jsc-headers</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments>
+                                <argument>-c</argument>
+                                <!-- @formatter:off -->
+                                <argument>
+                                    mkdir -p "${jsc.include.dir}" &amp;&amp;
+                                    cp -f "${webkit.src.dir}/Source/JavaScriptCore/API/"*.h "${jsc.include.dir}/"
+                                </argument>
+                                <!-- @formatter:on -->
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>io.github.download-maven-plugin</groupId>
+                <artifactId>download-maven-plugin</artifactId>
+                <version>${download-maven-plugin.version}</version>
+                <inherited>false</inherited>
+                <configuration>
+                    <unpack>true</unpack>
+                    <failOnError>true</failOnError>
+                    <alwaysVerifyChecksum>true</alwaysVerifyChecksum>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>download-jextract</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>wget</goal>
+                        </goals>
+                        <configuration>
+                            <url>${jextract.url}</url>
+                            <includes>**</includes>
+                            <outputDirectory>${project.build.directory}/jextract/${os.detected.classifier}</outputDirectory>
+                            <sha256>${jextract.sha256}</sha256>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>io.github.coffeelibs</groupId>
+                <artifactId>jextract-maven-plugin</artifactId>
+                <version>${jextract-maven-plugin.version}</version>
+                <configuration>
+                    <executable>${jextract.executable}</executable>
+                    <headerSearchPaths>
+                        <headerSearchPath>${project.build.directory}/include</headerSearchPath>
+                    </headerSearchPaths>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>jsc-jextract</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>sources</goal>
+                        </goals>
+                        <configuration>
+                            <headerFile>${jsc.include.dir}/JavaScript.h</headerFile>
+                            <libraries/>
+                            <cPreprocessorMacros>
+                                <cPreprocessorMacro>__TARGETCONDITIONALS__=1</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_MAC=1</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_OSX=1</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_IPHONE=0</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_IOS=0</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_TV=0</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_WATCH=0</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_VISION=0</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_SIMULATOR=0</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_EMBEDDED=0</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_MACCATALYST=0</cPreprocessorMacro>
+                                <cPreprocessorMacro>TARGET_OS_DRIVERKIT=0</cPreprocessorMacro>
+                            </cPreprocessorMacros>
+                            <targetPackage>io.github.bahaa.jsc.ffm</targetPackage>
+                            <headerClassName>javascript_h</headerClassName>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

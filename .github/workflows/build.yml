@@ -1,0 +1,142 @@
+name: Build, Verify & Publish
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64 (osx-aarch_64)
+            os: macos-latest
+            classifier: osx-aarch_64
+          - name: Linux x64 (linux-x86_64)
+            os: ubuntu-24.04
+            classifier: linux-x86_64
+          - name: Linux ARM64 (linux-aarch_64)
+            os: ubuntu-24.04-arm
+            classifier: linux-aarch_64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Install Linux dependencies (Ubuntu 24.04)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake \
+            ninja-build \
+            clang-19 \
+            lld-19 \
+            python3 \
+            ruby \
+            perl \
+            bison \
+            flex \
+            gperf \
+            libicu-dev \
+            pkg-config
+          sudo update-alternatives --install /usr/bin/cc cc /usr/bin/clang-19 100
+          sudo update-alternatives --install /usr/bin/c++ c++ /usr/bin/clang++-19 100
+          sudo update-alternatives --install /usr/bin/clang clang /usr/bin/clang-19 100
+          sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-19 100
+          sudo update-alternatives --install /usr/bin/ld.lld ld.lld /usr/bin/ld.lld-19 100
+
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake ninja
+
+      - name: Get WebKit tag from pom.xml
+        id: webkit
+        shell: bash
+        run: |
+          TAG=$(./mvnw help:evaluate -Dexpression=webkit.tag -q -DforceStdout)
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache WebKit source & build
+        uses: actions/cache@v4
+        with:
+          path: |
+            jsc-native/.webkit-cache
+            jsc-ffm/.webkit-cache
+          key: webkit-${{ matrix.classifier }}-${{ steps.webkit.outputs.tag }}
+          restore-keys: |
+            webkit-${{ matrix.classifier }}-
+
+      - name: Build and run tests
+        run: ./mvnw clean verify -B
+
+      - name: Upload native JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jsc-native-${{ matrix.classifier }}
+          path: jsc-native/target/jsc-native-*-${{ matrix.classifier }}.jar
+          if-no-files-found: error
+
+  publish:
+    name: Publish Multi-Platform Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25 & Maven credentials
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          # For GitHub Packages:
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+          # For Maven Central (Sonatype Central Portal), swap server-id to 'central'
+          # and pass gpg-private-key + gpg-passphrase inputs here.
+
+      - name: Download all platform native JARs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: jsc-native-*
+          path: jsc-native/target/collected-natives
+          merge-multiple: true
+
+      - name: Verify collected native JARs
+        run: ls -lh jsc-native/target/collected-natives/
+
+      - name: Deploy all modules and native classifiers
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # For Maven Central, also map:
+          # MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          # MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: |
+          ./mvnw deploy -B \
+            -DskipTests \
+            -Dskip.native.build=true \
+            -Ppublish-all-natives

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.1.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 http://maven.apache.org/xsd/maven-4.1.0.xsd">
+    <modelVersion>4.1.0</modelVersion>
+
+    <groupId>io.github.bahaa.jsc</groupId>
+    <artifactId>jsc-java</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>jsc-native</module>
+        <module>jsc</module>
+        <module>jsc-ffm</module>
+    </modules>
+
+    <properties>
+        <maven.compiler.source>25</maven.compiler.source>
+        <maven.compiler.target>25</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- WebKit -->
+        <webkit.tag>webkitgtk-2.55.1</webkit.tag>
+        <webkit.repo.url>https://github.com/WebKit/WebKit.git</webkit.repo.url>
+        <webkit.cache.dir>${project.basedir}/.webkit-cache</webkit.cache.dir>
+
+        <!-- jextract -->
+        <jextract.executable>
+            ${project.build.directory}/jextract/${os.detected.classifier}/jextract-25/bin/jextract
+        </jextract.executable>
+
+        <!-- Versions -->
+
+        <!-- Test Dependencies -->
+        <junit.version>6.1.3</junit.version>
+        <assertj.version>3.27.7</assertj.version>
+        <archunit.version>1.5.1</archunit.version>
+        <slf4j.version>2.0.20</slf4j.version>
+
+        <!-- Maven Plugins Versions -->
+        <os-maven-plugin.version>1.7.1</os-maven-plugin.version>
+        <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
+        <jextract-maven-plugin.version>0.4.4</jextract-maven-plugin.version>
+        <download-maven-plugin.version>2.1.0</download-maven-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <profiles>
+        <!-- macOS AArch64 -->
+        <profile>
+            <id>jextract-macos-aarch64</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <properties>
+                <jextract.url>https://download.java.net/java/early_access/jextract/25/2/openjdk-25-jextract+2-4_macos-aarch64_bin.tar.gz</jextract.url>
+                <jextract.sha256>3dd1dd1bde059d271739e2cc2290c64f93f85488c86c01e566c0e374eece798f</jextract.sha256>
+            </properties>
+        </profile>
+
+        <!-- Linux ARM64 (aarch64) -->
+        <profile>
+            <id>jextract-linux-aarch64</id>
+            <activation>
+                <os>
+                    <family>unix</family>
+                    <name>linux</name>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <properties>
+                <jextract.url>https://download.java.net/java/early_access/jextract/25/2/openjdk-25-jextract+2-4_linux-aarch64_bin.tar.gz
+                </jextract.url>
+                <jextract.sha256>0e25e6f6efa042f8758eaec65a873887fd2247fcf2e3e22dcfd7e4179fc8b0ae</jextract.sha256>
+            </properties>
+        </profile>
+
+        <!-- Linux AMD64 (x86_64) -->
+        <profile>
+            <id>jextract-linux-x64</id>
+            <activation>
+                <os>
+                    <family>unix</family>
+                    <name>linux</name>
+                    <arch>amd64</arch>
+                </os>
+            </activation>
+            <properties>
+                <jextract.url>https://download.java.net/java/early_access/jextract/25/2/openjdk-25-jextract+2-4_linux-x64_bin.tar.gz
+                </jextract.url>
+                <jextract.sha256>d0cc481abc1adb16fb9514e1c5e0bfc08d38c29228bece667fb5054ceaffaa42</jextract.sha256>
+            </properties>
+        </profile>
+    </profiles>
+
+    <build>
+        <extensions>
+            <extension>
+                <groupId>kr.motd.maven</groupId>
+                <artifactId>os-maven-plugin</artifactId>
+                <version>${os-maven-plugin.version}</version>
+            </extension>
+        </extensions>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+                <configuration>
+                    <argLine>
+                        --enable-native-access=io.github.bahaa.jsc
+                        --enable-native-access=io.github.bahaa.jsc.ffm
+                        --add-reads io.github.bahaa.jsc=org.junit.jupiter.api
+                        --add-opens io.github.bahaa.jsc/io.github.bahaa.jsc=org.junit.platform.commons
+                        --add-opens io.github.bahaa.jsc/io.github.bahaa.jsc.internal=org.junit.platform.commons
+                    </argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

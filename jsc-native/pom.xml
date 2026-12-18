@@ -1,0 +1,362 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <artifactId>jsc-java</artifactId>
+    </parent>
+
+    <artifactId>jsc-native</artifactId>
+    <packaging>jar</packaging>
+
+    <properties>
+        <webkit.src.dir>${webkit.cache.dir}/${webkit.tag}-src</webkit.src.dir>
+        <jsc.build.dir>${webkit.cache.dir}/${webkit.tag}-jsc-build-${os.detected.classifier}</jsc.build.dir>
+        <jsc.dist.dir>${project.build.directory}/classes/foreign/${os.detected.classifier}</jsc.dist.dir>
+        <jsc.include.dir>${project.build.directory}/include/JavaScriptCore</jsc.include.dir>
+        <webkit.already.cloned>false</webkit.already.cloned>
+        <!-- Optional extra CMake flags (e.g., -DCMAKE_TOOLCHAIN_FILE=... on Windows) -->
+        <cmake.extra.args></cmake.extra.args>
+    </properties>
+
+    <profiles>
+        <!-- Skip cloning if source tree already exists -->
+        <profile>
+            <id>skip-webkit-clone</id>
+            <activation>
+                <file>
+                    <exists>${webkit.src.dir}/.git/HEAD</exists>
+                </file>
+            </activation>
+            <properties>
+                <webkit.already.cloned>true</webkit.already.cloned>
+            </properties>
+        </profile>
+
+        <!-- macOS Packaging -->
+        <profile>
+            <id>package-macos</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                </os>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec-maven-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>macos-extract-dylib</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>bash</executable>
+                                    <arguments>
+                                        <argument>-c</argument>
+                                        <!-- @formatter:off -->
+                                        <argument>
+                                            mkdir -p "${jsc.dist.dir}" "${jsc.include.dir}" &amp;&amp;
+                                            cp -f "${jsc.build.dir}/lib/JavaScriptCore.framework/Versions/1.0.0/JavaScriptCore" "${jsc.dist.dir}/libJavaScriptCore.dylib" &amp;&amp;
+                                            cp -RL "${jsc.build.dir}/JavaScriptCore.framework/Headers/" "${jsc.include.dir}/"
+                                        </argument>
+                                        <!-- @formatter:on -->
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>macos-fix-rpath</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>install_name_tool</executable>
+                                    <arguments>
+                                        <argument>-id</argument>
+                                        <argument>@rpath/libJavaScriptCore.dylib</argument>
+                                        <argument>${jsc.dist.dir}/libJavaScriptCore.dylib</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>macos-codesign-dylib</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>codesign</executable>
+                                    <arguments>
+                                        <argument>--force</argument>
+                                        <argument>--sign</argument>
+                                        <argument>-</argument>
+                                        <argument>${jsc.dist.dir}/libJavaScriptCore.dylib</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Linux Packaging -->
+        <profile>
+            <id>package-linux</id>
+            <activation>
+                <os>
+                    <family>unix</family>
+                    <name>linux</name>
+                </os>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec-maven-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>linux-extract-so</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>bash</executable>
+                                    <arguments>
+                                        <argument>-c</argument>
+                                        <!-- @formatter:off -->
+                                        <!-- -L dereferences libJavaScriptCore.so symlink to copy the actual shared object -->
+                                        <argument>
+                                            mkdir -p "${jsc.dist.dir}" &amp;&amp;
+                                            cp -Lf "${jsc.build.dir}/lib/libJavaScriptCore.so" "${jsc.dist.dir}/libJavaScriptCore.so"
+                                        </argument>
+                                        <!-- @formatter:on -->
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Windows Packaging -->
+        <profile>
+            <id>package-windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec-maven-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>windows-extract-dll</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>cmd</executable>
+                                    <arguments>
+                                        <argument>/c</argument>
+                                        <!-- @formatter:off -->
+                                        <argument>
+                                            if not exist "${jsc.dist.dir}" mkdir "${jsc.dist.dir}" &amp;&amp;
+                                            copy /Y "${jsc.build.dir}\bin\JavaScriptCore.dll" "${jsc.dist.dir}\JavaScriptCore.dll"
+                                        </argument>
+                                        <!-- @formatter:on -->
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <profile>
+            <id>publish-all-natives</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.6.0</version>
+                        <executions>
+                            <execution>
+                                <id>attach-all-native-jars</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>attach-artifact</goal>
+                                </goals>
+                                <configuration>
+                                    <artifacts>
+                                        <artifact>
+                                            <file>
+                                                ${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-osx-aarch_64.jar
+                                            </file>
+                                            <type>jar</type>
+                                            <classifier>osx-aarch_64</classifier>
+                                        </artifact>
+                                        <artifact>
+                                            <file>
+                                                ${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-linux-x86_64.jar
+                                            </file>
+                                            <type>jar</type>
+                                            <classifier>linux-x86_64</classifier>
+                                        </artifact>
+                                        <artifact>
+                                            <file>
+                                                ${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-linux-aarch_64.jar
+                                            </file>
+                                            <type>jar</type>
+                                            <classifier>linux-aarch_64</classifier>
+                                        </artifact>
+                                    </artifacts>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-maven-plugin.version}</version>
+                <executions>
+                    <!-- 1. Clone WebKit -->
+                    <execution>
+                        <id>clone-webkit</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>git</executable>
+                            <arguments>
+                                <argument>clone</argument>
+                                <argument>--depth</argument>
+                                <argument>1</argument>
+                                <argument>--filter=blob:none</argument>
+                                <argument>--sparse</argument>
+                                <argument>--branch</argument>
+                                <argument>${webkit.tag}</argument>
+                                <argument>${webkit.repo.url}</argument>
+                                <argument>${webkit.src.dir}</argument>
+                            </arguments>
+                            <skip>${webkit.already.cloned}</skip>
+                        </configuration>
+                    </execution>
+
+                    <!-- 2. Configure Sparse Checkout -->
+                    <execution>
+                        <id>sparse-checkout-set</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <workingDirectory>${webkit.src.dir}</workingDirectory>
+                            <executable>git</executable>
+                            <arguments>
+                                <argument>sparse-checkout</argument>
+                                <argument>set</argument>
+                                <argument>/CMakeLists.txt</argument>
+                                <argument>/Source</argument>
+                                <argument>/Tools</argument>
+                            </arguments>
+                            <skip>${webkit.already.cloned}</skip>
+                        </configuration>
+                    </execution>
+
+                    <!-- 3. Configure CMake -->
+                    <execution>
+                        <id>cmake-configure</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>cmake</executable>
+                            <arguments>
+                                <argument>-S</argument>
+                                <argument>${webkit.src.dir}</argument>
+                                <argument>-B</argument>
+                                <argument>${jsc.build.dir}</argument>
+                                <argument>-G</argument>
+                                <argument>Ninja</argument>
+                                <argument>-DPORT=JSCOnly</argument>
+                                <argument>-DCMAKE_BUILD_TYPE=Release</argument>
+                                <argument>-DENABLE_STATIC_JSC=OFF</argument>
+                                <argument>-DUSE_SYSTEM_MALLOC=ON</argument>
+                                <argument>-DENABLE_FTL_JIT=ON</argument>
+                                <argument>-DENABLE_API_TESTS=OFF</argument>
+                                <argument>-DENABLE_TOOLS=OFF</argument>
+                                <argument>-DENABLE_IPC_TESTING_SWIFT=OFF</argument>
+                                <argument>-DENABLE_BACK_FORWARD_LIST_SWIFT=OFF</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+
+                    <!-- 4. Compile JavaScriptCore -->
+                    <execution>
+                        <id>cmake-build</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>cmake</executable>
+                            <arguments>
+                                <argument>--build</argument>
+                                <argument>${jsc.build.dir}</argument>
+                                <argument>--target</argument>
+                                <argument>JavaScriptCore</argument>
+                                <argument>--config</argument>
+                                <argument>Release</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Package JAR with OS-specific classifier -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>package-native-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>${os.detected.classifier}</classifier>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
