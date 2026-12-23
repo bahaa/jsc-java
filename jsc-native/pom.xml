@@ -281,9 +281,8 @@
                             <arguments>
                                 <argument>sparse-checkout</argument>
                                 <argument>set</argument>
-                                <argument>/CMakeLists.txt</argument>
-                                <argument>/Source</argument>
-                                <argument>/Tools</argument>
+                                <argument>Source</argument>
+                                <argument>Tools</argument>
                             </arguments>
                             <skip>${webkit.already.cloned}</skip>
                         </configuration>
