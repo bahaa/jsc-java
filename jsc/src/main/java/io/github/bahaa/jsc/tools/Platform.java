@@ -25,7 +25,7 @@ public enum Platform {
             return Architecture.OTHER;
         } else if (archName.startsWith("aarch64")) {
             return Architecture.AARCH64;
-        } else if (archName.startsWith("x86_64")) {
+        } else if (archName.equals("amd64") || archName.startsWith("x86_64")) {
             return Architecture.AMD64;
         } else {
             return Architecture.OTHER;

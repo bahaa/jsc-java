@@ -35,9 +35,10 @@ class ContextImpl extends NativeObject implements Context {
     }
 
     private ContextImpl() {
+        final var ctxPtr = JSGlobalContextCreate(MemorySegment.NULL);
         this.owner = true;
-        super(JSGlobalContextCreate(MemorySegment.NULL));
-        this.contextGroup = ContextGroupImpl.wrap(JSContextGetGroup(super.pointer()));
+        this.contextGroup = ContextGroupImpl.wrap(JSContextGetGroup(ctxPtr));
+        super(ctxPtr);
     }
 
     private ContextImpl(final MemorySegment pointer) {
@@ -240,7 +241,7 @@ class ContextImpl extends NativeObject implements Context {
 
     @Override
     protected ObjectCleaner cleaner() {
-        return this.owner ? new Cleaner(super.pointer()) : null;
+        return this.owner ? new Cleaner(super.pointer(), this.contextGroup) : null;
     }
 
     private Value makeBigInt(final String decimalString) {
@@ -254,13 +255,21 @@ class ContextImpl extends NativeObject implements Context {
     }
 
     private static class Cleaner extends ObjectCleaner {
-        protected Cleaner(final MemorySegment pointer) {
+        private final ContextGroupImpl contextGroup;
+
+        protected Cleaner(final MemorySegment pointer, final ContextGroupImpl contextGroup) {
             super(pointer);
+            this.contextGroup = contextGroup;
         }
 
         @Override
         protected void clean(final MemorySegment pointer) {
-            JSGlobalContextRelease(pointer);
+            this.contextGroup.lockForCleanup();
+            try {
+                JSGlobalContextRelease(pointer);
+            } finally {
+                this.contextGroup.unlockForCleanup();
+            }
         }
     }
 
@@ -293,13 +302,13 @@ class ContextImpl extends NativeObject implements Context {
         if (this.closed) {
             return;
         }
-        this.contextGroup.lockBlocking();
+        this.contextGroup.lockForCleanup();
         try {
             if (!this.closed) {
                 JSValueUnprotect(super.pointer(), valuePointer);
             }
         } finally {
-            this.contextGroup.unlockBlocking();
+            this.contextGroup.unlockForCleanup();
             Reference.reachabilityFence(this);
         }
     }

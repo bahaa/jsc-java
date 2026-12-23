@@ -12,6 +12,7 @@ import static io.github.bahaa.jsc.ffm.javascript_h.*;
 import static io.github.bahaa.jsc.ffm.javascript_hh.JSContextGroupClearExecutionTimeLimit;
 import static io.github.bahaa.jsc.ffm.javascript_hh.JSContextGroupSetExecutionTimeLimit;
 
+
 class ContextGroupImpl extends NativeObject implements ContextGroup {
 
     private static final double MIN_POLL_SECONDS = 0.002d; // 2ms initial delay (skips fast evals)
@@ -25,6 +26,7 @@ class ContextGroupImpl extends NativeObject implements ContextGroup {
     private double currentPollSeconds = MIN_POLL_SECONDS;
     private boolean watchdogArmed = false;
     private volatile boolean closed = false;
+    private volatile boolean cleaning = false;
     private volatile Thread activeThread = null;
     private int enteredCount = 0;
 
@@ -68,12 +70,7 @@ class ContextGroupImpl extends NativeObject implements ContextGroup {
             return;
         }
 
-        if (!this.lock.tryLock()) {
-            final var holder = this.activeThread;
-            throw new IllegalStateException(
-                    "Multi-threaded access requested by thread '%s' but ContextGroup is currently entered by thread '%s'"
-                            .formatted(current.getName(), holder != null ? holder.getName() : "unknown"));
-        }
+        acquireForUserThread(current);
 
         try {
             if (this.closed) {
@@ -89,6 +86,24 @@ class ContextGroupImpl extends NativeObject implements ContextGroup {
                 this.lock.unlock();
             }
             throw t;
+        }
+    }
+
+    private void acquireForUserThread(final Thread current) {
+        while (!this.lock.tryLock()) {
+            if (this.cleaning) {
+                // Cleaner thread is releasing native handles; wait briefly for it to finish
+                Thread.onSpinWait();
+                continue;
+            }
+            final var holder = this.activeThread;
+            // Re-check cleaning in case Cleaner-0 released the lock between tryLock() and reading activeThread
+            if (holder == null || this.cleaning) {
+                continue;
+            }
+            throw new IllegalStateException(
+                    "Multi-threaded access requested by thread '%s' but ContextGroup is currently entered by thread '%s'"
+                            .formatted(current.getName(), holder.getName()));
         }
     }
 
@@ -180,11 +195,18 @@ class ContextGroupImpl extends NativeObject implements ContextGroup {
         disarmWatchdogIfNeeded();
     }
 
+    private static boolean isCleanerThread(final Thread thread) {
+        return thread.isDaemon() && thread.getName().startsWith("Cleaner-");
+    }
+
     void lockBlocking() {
         final var current = Thread.currentThread();
         this.lock.lock();
         if (this.activeThread == null) {
             this.activeThread = current;
+            if (isCleanerThread(current)) {
+                this.cleaning = true;
+            }
         }
         this.enteredCount++;
     }
@@ -198,9 +220,24 @@ class ContextGroupImpl extends NativeObject implements ContextGroup {
         }
         this.enteredCount--;
         if (this.enteredCount == 0) {
+            this.cleaning = false;
             this.activeThread = null;
         }
         this.lock.unlock();
+    }
+
+    void lockForCleanup() {
+        final var current = Thread.currentThread();
+        this.lock.lock();
+        if (this.activeThread == null) {
+            this.activeThread = current;
+            this.cleaning = true;
+        }
+        this.enteredCount++;
+    }
+
+    void unlockForCleanup() {
+        unlockBlocking();
     }
 
     private static class Cleaner extends ObjectCleaner {
@@ -214,3 +251,4 @@ class ContextGroupImpl extends NativeObject implements ContextGroup {
         }
     }
 }
+

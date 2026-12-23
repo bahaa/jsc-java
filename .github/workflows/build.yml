@@ -84,7 +84,7 @@ jobs:
             webkit-${{ matrix.classifier }}-
 
       - name: Build and run tests
-        run: ./mvnw clean install -B
+        run: ./mvnw clean verify -B
 
       - name: Upload native JAR artifact
         uses: actions/upload-artifact@v4
