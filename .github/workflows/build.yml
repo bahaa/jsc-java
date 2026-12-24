@@ -257,7 +257,7 @@ jobs:
           # and pass gpg-private-key + gpg-passphrase inputs here.
 
       - name: Download all platform native JARs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: jsc-native-*
           path: jsc-native/target/collected-natives
