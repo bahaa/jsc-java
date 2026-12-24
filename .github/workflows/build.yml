@@ -44,7 +44,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      - name: Restore Maven cache
+        id: maven-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
 
       - name: Install Linux dependencies (Ubuntu 24.04)
         if: runner.os == 'Linux'
@@ -68,15 +76,16 @@ jobs:
           sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-19 100
           sudo update-alternatives --install /usr/bin/ld.lld ld.lld /usr/bin/ld.lld-19 100
 
-      - name: Cache static ICU (Linux)
+      - name: Restore static ICU cache (Linux)
         id: icu-cache
         if: runner.os == 'Linux'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.icu-static
           key: icu-static-${{ matrix.classifier }}-79.1
 
       - name: Build static ICU (Linux)
+        id: build-icu-linux
         if: runner.os == 'Linux' && steps.icu-cache.outputs.cache-hit != 'true'
         run: |
           curl -fsSL "https://github.com/unicode-org/icu/releases/download/release-79.1/icu4c-79.1-sources.tgz" -o /tmp/icu.tgz
@@ -95,6 +104,13 @@ jobs:
           make install
           rm -rf /tmp/icu /tmp/icu.tgz
 
+      - name: Save static ICU cache (Linux)
+        if: runner.os == 'Linux' && steps.build-icu-linux.outcome == 'success' && steps.icu-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.icu-static
+          key: ${{ steps.icu-cache.outputs.cache-primary-key }}
+
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
         run: |
@@ -104,14 +120,16 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Install Windows tools & cache vcpkg static ICU
+      - name: Restore vcpkg static ICU cache (Windows)
+        id: vcpkg-cache
         if: runner.os == 'Windows'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: C:\vcpkg\installed
           key: vcpkg-icu-windows-x64-static-md-v1
 
       - name: Install Windows dependencies & static ICU (Windows)
+        id: build-icu-windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -121,6 +139,13 @@ jobs:
           echo "C:\tools\ruby33\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           C:\vcpkg\vcpkg.exe install icu:x64-windows-static-md
 
+      - name: Save vcpkg static ICU cache (Windows)
+        if: runner.os == 'Windows' && steps.build-icu-windows.outcome == 'success' && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: C:\vcpkg\installed
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
       - name: Get WebKit tag from pom.xml
         id: webkit
         shell: bash
@@ -128,8 +153,9 @@ jobs:
           TAG=$(./mvnw help:evaluate -Dexpression=webkit.tag -q -DforceStdout)
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Cache WebKit source & build
-        uses: actions/cache@v4
+      - name: Restore WebKit source & build cache
+        id: webkit-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             jsc-native/.webkit-cache
@@ -139,21 +165,44 @@ jobs:
             webkit-${{ matrix.classifier }}-${{ steps.webkit.outputs.tag }}-static-icu
 
       - name: Build and run tests (Linux with static ICU)
+        id: build-linux
         if: runner.os == 'Linux'
         run: |
           ./mvnw clean verify -B \
             -Dicu.static.dir="${{ github.workspace }}/.icu-static"
 
       - name: Build and run tests (macOS)
+        id: build-macos
         if: runner.os == 'macOS'
         run: ./mvnw clean verify -B
 
       - name: Build and run tests (Windows with vcpkg static ICU)
+        id: build-windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           ./mvnw clean verify -B `
             "-Dvcpkg.toolchain.file=C:/vcpkg/scripts/buildsystems/vcpkg.cmake"
+
+      - name: Save WebKit source & build cache
+        if: |
+          (steps.build-linux.outcome == 'success' || steps.build-macos.outcome == 'success' || steps.build-windows.outcome == 'success') &&
+          steps.webkit-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            jsc-native/.webkit-cache
+            jsc-ffm/.webkit-cache
+          key: ${{ steps.webkit-cache.outputs.cache-primary-key }}
+
+      - name: Save Maven cache
+        if: |
+          (steps.build-linux.outcome == 'success' || steps.build-macos.outcome == 'success' || steps.build-windows.outcome == 'success') &&
+          steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
 
       - name: Verify static ICU in libJavaScriptCore.so
         if: runner.os == 'Linux'
