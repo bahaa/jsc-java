@@ -17,7 +17,9 @@
         <jsc.dist.dir>${project.build.directory}/classes/foreign/${os.detected.classifier}</jsc.dist.dir>
         <jsc.include.dir>${project.build.directory}/include/JavaScriptCore</jsc.include.dir>
         <webkit.already.cloned>false</webkit.already.cloned>
-        <!-- Optional extra CMake flags (e.g., -DCMAKE_TOOLCHAIN_FILE=... on Windows) -->
+        <skip.native.build>false</skip.native.build>
+        <!-- Empty on macOS/Windows; overridden in package-linux -->
+        <cmake.icu.args></cmake.icu.args>
         <cmake.extra.args></cmake.extra.args>
     </properties>
 
@@ -68,6 +70,7 @@
                                         </argument>
                                         <!-- @formatter:on -->
                                     </arguments>
+                                    <skip>${skip.native.build}</skip>
                                 </configuration>
                             </execution>
                             <execution>
@@ -83,6 +86,7 @@
                                         <argument>@rpath/libJavaScriptCore.dylib</argument>
                                         <argument>${jsc.dist.dir}/libJavaScriptCore.dylib</argument>
                                     </arguments>
+                                    <skip>${skip.native.build}</skip>
                                 </configuration>
                             </execution>
                             <execution>
@@ -99,6 +103,7 @@
                                         <argument>-</argument>
                                         <argument>${jsc.dist.dir}/libJavaScriptCore.dylib</argument>
                                     </arguments>
+                                    <skip>${skip.native.build}</skip>
                                 </configuration>
                             </execution>
                         </executions>
@@ -107,7 +112,7 @@
             </build>
         </profile>
 
-        <!-- Linux Packaging -->
+        <!-- Linux Packaging + Static PIC ICU -->
         <profile>
             <id>package-linux</id>
             <activation>
@@ -116,6 +121,21 @@
                     <name>linux</name>
                 </os>
             </activation>
+            <properties>
+                <!-- Defaults to /opt/icu-static (Docker); override via -Dicu.static.dir=... in GitHub Actions -->
+                <icu.static.dir>/opt/icu-static</icu.static.dir>
+                <!-- @formatter:off -->
+                <cmake.icu.args>
+                    -DICU_ROOT=${icu.static.dir}
+                    -DICU_INCLUDE_DIR=${icu.static.dir}/include
+                    -DICU_I18N_LIBRARY=${icu.static.dir}/lib/libicui18n.a
+                    -DICU_UC_LIBRARY=${icu.static.dir}/lib/libicuuc.a
+                    -DICU_DATA_LIBRARY=${icu.static.dir}/lib/libicudata.a
+                    "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--exclude-libs,ALL"
+                    "-DCMAKE_CXX_STANDARD_LIBRARIES=-Wl,--start-group ${icu.static.dir}/lib/libicui18n.a ${icu.static.dir}/lib/libicuuc.a ${icu.static.dir}/lib/libicudata.a -Wl,--end-group"
+                </cmake.icu.args>
+                <!-- @formatter:on -->
+            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -137,10 +157,12 @@
                                         <!-- -L dereferences libJavaScriptCore.so symlink to copy the actual shared object -->
                                         <argument>
                                             mkdir -p "${jsc.dist.dir}" &amp;&amp;
-                                            cp -Lf "${jsc.build.dir}/lib/libJavaScriptCore.so" "${jsc.dist.dir}/libJavaScriptCore.so"
+                                            cp -Lf "${jsc.build.dir}/lib/libJavaScriptCore.so" "${jsc.dist.dir}/libJavaScriptCore.so" &amp;&amp;
+                                            strip --strip-unneeded "${jsc.dist.dir}/libJavaScriptCore.so"
                                         </argument>
                                         <!-- @formatter:on -->
                                     </arguments>
+                                    <skip>${skip.native.build}</skip>
                                 </configuration>
                             </execution>
                         </executions>
@@ -181,6 +203,7 @@
                                         </argument>
                                         <!-- @formatter:on -->
                                     </arguments>
+                                    <skip>${skip.native.build}</skip>
                                 </configuration>
                             </execution>
                         </executions>
@@ -189,6 +212,7 @@
             </build>
         </profile>
 
+        <!-- Attach all collected platform JARs during CI release deploy -->
         <profile>
             <id>publish-all-natives</id>
             <build>
@@ -228,6 +252,35 @@
                                             <classifier>linux-aarch_64</classifier>
                                         </artifact>
                                     </artifacts>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <profile>
+            <id>package-native-classifier</id>
+            <activation>
+                <property>
+                    <name>!skip.native.build</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>package-native-jar</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                                <configuration>
+                                    <classifier>${os.detected.classifier}</classifier>
                                 </configuration>
                             </execution>
                         </executions>
@@ -297,23 +350,11 @@
                         </goals>
                         <configuration>
                             <executable>cmake</executable>
-                            <arguments>
-                                <argument>-S</argument>
-                                <argument>${webkit.src.dir}</argument>
-                                <argument>-B</argument>
-                                <argument>${jsc.build.dir}</argument>
-                                <argument>-G</argument>
-                                <argument>Ninja</argument>
-                                <argument>-DPORT=JSCOnly</argument>
-                                <argument>-DCMAKE_BUILD_TYPE=Release</argument>
-                                <argument>-DENABLE_STATIC_JSC=OFF</argument>
-                                <argument>-DUSE_SYSTEM_MALLOC=ON</argument>
-                                <argument>-DENABLE_FTL_JIT=ON</argument>
-                                <argument>-DENABLE_API_TESTS=OFF</argument>
-                                <argument>-DENABLE_TOOLS=OFF</argument>
-                                <argument>-DENABLE_IPC_TESTING_SWIFT=OFF</argument>
-                                <argument>-DENABLE_BACK_FORWARD_LIST_SWIFT=OFF</argument>
-                            </arguments>
+                            <commandlineArgs>-S ${webkit.src.dir} -B ${jsc.build.dir} -G Ninja -DPORT=JSCOnly -DCMAKE_BUILD_TYPE=Release
+                                -DENABLE_STATIC_JSC=OFF -DUSE_SYSTEM_MALLOC=ON -DENABLE_FTL_JIT=ON -DENABLE_API_TESTS=OFF -DENABLE_TOOLS=OFF
+                                -DENABLE_IPC_TESTING_SWIFT=OFF -DENABLE_BACK_FORWARD_LIST_SWIFT=OFF ${cmake.icu.args} ${cmake.extra.args}
+                            </commandlineArgs>
+                            <skip>${skip.native.build}</skip>
                         </configuration>
                     </execution>
 
@@ -334,28 +375,12 @@
                                 <argument>--config</argument>
                                 <argument>Release</argument>
                             </arguments>
+                            <skip>${skip.native.build}</skip>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
 
-            <!-- Package JAR with OS-specific classifier -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-jar-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>package-native-jar</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                        <configuration>
-                            <classifier>${os.detected.classifier}</classifier>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
 </project>

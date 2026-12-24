@@ -53,13 +53,39 @@ jobs:
             bison \
             flex \
             gperf \
-            libicu-dev \
             pkg-config
           sudo update-alternatives --install /usr/bin/cc cc /usr/bin/clang-19 100
           sudo update-alternatives --install /usr/bin/c++ c++ /usr/bin/clang++-19 100
           sudo update-alternatives --install /usr/bin/clang clang /usr/bin/clang-19 100
           sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-19 100
           sudo update-alternatives --install /usr/bin/ld.lld ld.lld /usr/bin/ld.lld-19 100
+
+      - name: Cache static ICU (Linux)
+        id: icu-cache
+        if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.icu-static
+          key: icu-static-${{ matrix.classifier }}-79.1
+
+      - name: Build static ICU (Linux)
+        if: runner.os == 'Linux' && steps.icu-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL "https://github.com/unicode-org/icu/releases/download/release-79.1/icu4c-79.1-sources.tgz" -o /tmp/icu.tgz
+          tar -xzf /tmp/icu.tgz -C /tmp
+          cd /tmp/icu/source
+          CFLAGS="-fPIC -O3" CXXFLAGS="-fPIC -O3" ./runConfigureICU Linux \
+            --prefix="${{ github.workspace }}/.icu-static" \
+            --enable-static \
+            --disable-shared \
+            --disable-samples \
+            --disable-tests \
+            --disable-extras \
+            --disable-icuio \
+            --with-data-packaging=static
+          make -j"$(nproc)"
+          make install
+          rm -rf /tmp/icu /tmp/icu.tgz
 
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
@@ -79,12 +105,30 @@ jobs:
           path: |
             jsc-native/.webkit-cache
             jsc-ffm/.webkit-cache
-          key: webkit-${{ matrix.classifier }}-${{ steps.webkit.outputs.tag }}
+          key: webkit-${{ matrix.classifier }}-${{ steps.webkit.outputs.tag }}-static-icu
           restore-keys: |
-            webkit-${{ matrix.classifier }}-
+            webkit-${{ matrix.classifier }}-${{ steps.webkit.outputs.tag }}-static-icu
 
-      - name: Build and run tests
+      - name: Build and run tests (Linux with static ICU)
+        if: runner.os == 'Linux'
+        run: |
+          ./mvnw clean verify -B \
+            -Dicu.static.dir="${{ github.workspace }}/.icu-static"
+
+      - name: Build and run tests (macOS)
+        if: runner.os == 'macOS'
         run: ./mvnw clean verify -B
+
+      - name: Verify static ICU in libJavaScriptCore.so
+        if: runner.os == 'Linux'
+        run: |
+          SO_FILE="jsc-native/target/classes/foreign/${{ matrix.classifier }}/libJavaScriptCore.so"
+          ls -lh "$SO_FILE"
+          ldd "$SO_FILE"
+          if ldd "$SO_FILE" | grep -q "libicu"; then
+            echo "ERROR: libJavaScriptCore.so is dynamically linked against libicu!"
+            exit 1
+          fi
 
       - name: Upload native JAR artifact
         uses: actions/upload-artifact@v4
