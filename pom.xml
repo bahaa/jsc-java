@@ -120,7 +120,7 @@
             <properties>
                 <!-- @formatter:off -->
                 <jextract.url>https://download.java.net/java/early_access/jextract/25/2/openjdk-25-jextract+2-4_windows-x64_bin.tar.gz</jextract.url>
-                <jextract.executable>${project.build.directory}/jextract/${os.detected.classifier}/jextract-25/bin/jextract.exe</jextract.executable>
+                <jextractPath>${project.build.directory}/jextract/${os.detected.classifier}/jextract-25/bin/jextract.bat</jextractPath>
                 <!-- @formatter:on -->
                 <jextract.sha256>b03533eb6b249a154752b7c7bf93cdb8c147cf2f9699422e615e84b7fb652872</jextract.sha256>
             </properties>
