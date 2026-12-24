@@ -187,28 +187,24 @@
             <build>
                 <plugins>
                     <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>exec-maven-plugin</artifactId>
-                        <version>${exec-maven-plugin.version}</version>
+                        <artifactId>maven-resources-plugin</artifactId>
                         <executions>
                             <execution>
-                                <id>windows-extract-dll</id>
-                                <phase>process-classes</phase>
+                                <id>copy-windows-dll</id>
+                                <phase>process-resources</phase>
                                 <goals>
-                                    <goal>exec</goal>
+                                    <goal>copy-resources</goal>
                                 </goals>
                                 <configuration>
-                                    <executable>cmd</executable>
-                                    <arguments>
-                                        <argument>/c</argument>
-                                        <!-- @formatter:off -->
-                                        <argument>
-                                            if not exist "${jsc.dist.dir}" mkdir "${jsc.dist.dir}" &amp;&amp;
-                                            copy /Y "${jsc.build.dir}\bin\JavaScriptCore.dll" "${jsc.dist.dir}\JavaScriptCore.dll"
-                                        </argument>
-                                        <!-- @formatter:on -->
-                                    </arguments>
-                                    <skip>${skip.native.build}</skip>
+                                    <outputDirectory>${project.build.outputDirectory}/foreign/${os.detected.classifier}</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${jsc.build.dir}/bin</directory>
+                                            <includes>
+                                                <include>JavaScriptCore.dll</include>
+                                            </includes>
+                                        </resource>
+                                    </resources>
                                 </configuration>
                             </execution>
                         </executions>
