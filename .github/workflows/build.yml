@@ -8,6 +8,11 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   build:
     name: ${{ matrix.name }}
@@ -110,8 +115,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install -y ninja strawberryperl ruby gperf
-          $env:PATH = "C:\Strawberry\perl\bin;C:\tools\ruby33\bin;$env:PATH"
+          choco install -y ninja strawberryperl ruby gperf llvm
+          echo "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           echo "C:\Strawberry\perl\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           echo "C:\tools\ruby33\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           C:\vcpkg\vcpkg.exe install icu:x64-windows-static-md

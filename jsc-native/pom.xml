@@ -177,9 +177,9 @@
                 </os>
             </activation>
             <properties>
-                <!-- Pass vcpkg toolchain & static-md triplet when -Dvcpkg.toolchain.file is set -->
+                <vcpkg.installed.dir>C:/vcpkg/installed/x64-windows-static-md</vcpkg.installed.dir>
                 <!-- @formatter:off -->
-                <cmake.icu.args>-DCMAKE_TOOLCHAIN_FILE=${vcpkg.toolchain.file} -DVCPKG_TARGET_TRIPLET=x64-windows-static-md</cmake.icu.args>
+                <cmake.icu.args>-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_LINKER=lld-link -DICU_ROOT=${vcpkg.installed.dir} -DICU_INCLUDE_DIR=${vcpkg.installed.dir}/include -DICU_I18N_LIBRARY=${vcpkg.installed.dir}/lib/sicuin.lib -DICU_UC_LIBRARY=${vcpkg.installed.dir}/lib/sicuuc.lib -DICU_DATA_LIBRARY=${vcpkg.installed.dir}/lib/sicudt.lib</cmake.icu.args>
                 <!-- @formatter:on -->
             </properties>
             <build>
