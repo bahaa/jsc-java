@@ -281,6 +281,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-jar-plugin</artifactId>
+                        <version>${maven-jar-plugin.version}</version>
                         <executions>
                             <execution>
                                 <id>package-native-jar</id>
@@ -359,25 +360,22 @@
                         </goals>
                         <configuration>
                             <executable>cmake</executable>
-                            <arguments>
-                                <argument>-S</argument>
-                                <argument>${webkit.src.dir}</argument>
-                                <argument>-B</argument>
-                                <argument>${jsc.build.dir}</argument>
-                                <argument>-G</argument>
-                                <argument>Ninja</argument>
-                                <argument>-DPORT=JSCOnly</argument>
-                                <argument>-DCMAKE_BUILD_TYPE=Release</argument>
-                                <argument>-DENABLE_STATIC_JSC=OFF</argument>
-                                <argument>${cmake.malloc.flag}</argument>
-                                <argument>-DENABLE_FTL_JIT=ON</argument>
-                                <argument>-DENABLE_API_TESTS=OFF</argument>
-                                <argument>-DENABLE_TOOLS=OFF</argument>
-                                <argument>-DENABLE_IPC_TESTING_SWIFT=OFF</argument>
-                                <argument>-DENABLE_BACK_FORWARD_LIST_SWIFT=OFF</argument>
-                                <argument>${cmake.icu.args}</argument>
-                                <argument>${cmake.extra.args}</argument>
-                            </arguments>
+                            <commandlineArgs>
+                                -S "${webkit.src.dir}"
+                                -B "${jsc.build.dir}"
+                                -G Ninja
+                                -DPORT=JSCOnly
+                                -DCMAKE_BUILD_TYPE=Release
+                                -DENABLE_STATIC_JSC=OFF
+                                ${cmake.malloc.flag}
+                                -DENABLE_FTL_JIT=ON
+                                -DENABLE_API_TESTS=OFF
+                                -DENABLE_TOOLS=OFF
+                                -DENABLE_IPC_TESTING_SWIFT=OFF
+                                -DENABLE_BACK_FORWARD_LIST_SWIFT=OFF
+                                ${cmake.icu.args}
+                                ${cmake.extra.args}
+                            </commandlineArgs>
                             <skip>${skip.native.build}</skip>
                         </configuration>
                     </execution>
