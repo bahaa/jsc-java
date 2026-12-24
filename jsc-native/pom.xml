@@ -16,6 +16,7 @@
         <jsc.build.dir>${webkit.cache.dir}/${webkit.tag}-jsc-build-${os.detected.classifier}</jsc.build.dir>
         <jsc.dist.dir>${project.build.directory}/classes/foreign/${os.detected.classifier}</jsc.dist.dir>
         <webkit.already.cloned>false</webkit.already.cloned>
+        <cmake.malloc.flag>-DUSE_SYSTEM_MALLOC=ON</cmake.malloc.flag>
         <!-- Empty on macOS; overridden in package-linux and package-windows -->
         <cmake.icu.args></cmake.icu.args>
         <cmake.extra.args></cmake.extra.args>
@@ -177,6 +178,7 @@
                 </os>
             </activation>
             <properties>
+                <cmake.malloc.flag>-DUSE_SYSTEM_MALLOC=OFF</cmake.malloc.flag>
                 <vcpkg.installed.dir>C:/vcpkg/installed/x64-windows-static-md</vcpkg.installed.dir>
                 <!-- @formatter:off -->
                 <cmake.icu.args>-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_LINKER=lld-link -DICU_ROOT=${vcpkg.installed.dir} -DICU_INCLUDE_DIR=${vcpkg.installed.dir}/include -DICU_I18N_LIBRARY=${vcpkg.installed.dir}/lib/sicuin.lib -DICU_UC_LIBRARY=${vcpkg.installed.dir}/lib/sicuuc.lib -DICU_DATA_LIBRARY=${vcpkg.installed.dir}/lib/sicudt.lib</cmake.icu.args>
@@ -357,9 +359,25 @@
                         </goals>
                         <configuration>
                             <executable>cmake</executable>
-                            <!-- @formatter:off -->
-                            <commandlineArgs>-S ${webkit.src.dir} -B ${jsc.build.dir} -G Ninja -DPORT=JSCOnly -DCMAKE_BUILD_TYPE=Release -DENABLE_STATIC_JSC=OFF -DUSE_SYSTEM_MALLOC=ON -DENABLE_FTL_JIT=ON -DENABLE_API_TESTS=OFF -DENABLE_TOOLS=OFF -DENABLE_IPC_TESTING_SWIFT=OFF -DENABLE_BACK_FORWARD_LIST_SWIFT=OFF ${cmake.icu.args} ${cmake.extra.args}</commandlineArgs>
-                            <!-- @formatter:on -->
+                            <arguments>
+                                <argument>-S</argument>
+                                <argument>${webkit.src.dir}</argument>
+                                <argument>-B</argument>
+                                <argument>${jsc.build.dir}</argument>
+                                <argument>-G</argument>
+                                <argument>Ninja</argument>
+                                <argument>-DPORT=JSCOnly</argument>
+                                <argument>-DCMAKE_BUILD_TYPE=Release</argument>
+                                <argument>-DENABLE_STATIC_JSC=OFF</argument>
+                                <argument>${cmake.malloc.flag}</argument>
+                                <argument>-DENABLE_FTL_JIT=ON</argument>
+                                <argument>-DENABLE_API_TESTS=OFF</argument>
+                                <argument>-DENABLE_TOOLS=OFF</argument>
+                                <argument>-DENABLE_IPC_TESTING_SWIFT=OFF</argument>
+                                <argument>-DENABLE_BACK_FORWARD_LIST_SWIFT=OFF</argument>
+                                <argument>${cmake.icu.args}</argument>
+                                <argument>${cmake.extra.args}</argument>
+                            </arguments>
                             <skip>${skip.native.build}</skip>
                         </configuration>
                     </execution>
