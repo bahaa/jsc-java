@@ -133,7 +133,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install -y ninja strawberryperl ruby gperf llvm
+          choco install -y ninja strawberryperl ruby gperf
           echo "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           echo "C:\Strawberry\perl\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           echo "C:\tools\ruby33\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
@@ -181,8 +181,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $vcpkgRoot = "C:/vcpkg/installed/x64-windows-static-md"
           ./mvnw clean verify -B `
-            "-Dvcpkg.toolchain.file=C:/vcpkg/scripts/buildsystems/vcpkg.cmake"
+            "-Dcmake.icu.args=-DICU_ROOT=$vcpkgRoot -DICU_INCLUDE_DIR=$vcpkgRoot/include -DICU_I18N_LIBRARY=$vcpkgRoot/lib/sicuin.lib -DICU_UC_LIBRARY=$vcpkgRoot/lib/sicuuc.lib -DICU_DATA_LIBRARY=$vcpkgRoot/lib/sicudt.lib" `
+            "-Dcmake.extra.args=-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_LINKER=lld-link -DCMAKE_CXX_FLAGS=/D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -DCMAKE_C_FLAGS=/D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
 
       - name: Save WebKit source & build cache
         if: |
