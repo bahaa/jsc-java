@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project
-        xmlns="http://maven.apache.org/POM/4.1.0"
->
+<project xmlns="http://maven.apache.org/POM/4.1.0">
 
     <parent>
         <artifactId>jsc-java</artifactId>
@@ -75,27 +73,32 @@
                                 <argument>set</argument>
                                 <argument>Source/JavaScriptCore/API</argument>
                             </arguments>
+                            <skip>${webkit.already.cloned}</skip>
                         </configuration>
                     </execution>
+                </executions>
+            </plugin>
 
-                    <!-- 3. Copy public headers into target/include/JavaScriptCore -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
                     <execution>
                         <id>copy-jsc-headers</id>
                         <phase>generate-sources</phase>
                         <goals>
-                            <goal>exec</goal>
+                            <goal>copy-resources</goal>
                         </goals>
                         <configuration>
-                            <executable>bash</executable>
-                            <arguments>
-                                <argument>-c</argument>
-                                <!-- @formatter:off -->
-                                <argument>
-                                    mkdir -p "${jsc.include.dir}" &amp;&amp;
-                                    cp -f "${webkit.src.dir}/Source/JavaScriptCore/API/"*.h "${jsc.include.dir}/"
-                                </argument>
-                                <!-- @formatter:on -->
-                            </arguments>
+                            <outputDirectory>${jsc.include.dir}</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${webkit.src.dir}/Source/JavaScriptCore/API</directory>
+                                    <includes>
+                                        <include>*.h</include>
+                                    </includes>
+                                </resource>
+                            </resources>
                         </configuration>
                     </execution>
                 </executions>

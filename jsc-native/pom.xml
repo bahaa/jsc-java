@@ -15,10 +15,8 @@
         <webkit.src.dir>${webkit.cache.dir}/${webkit.tag}-src</webkit.src.dir>
         <jsc.build.dir>${webkit.cache.dir}/${webkit.tag}-jsc-build-${os.detected.classifier}</jsc.build.dir>
         <jsc.dist.dir>${project.build.directory}/classes/foreign/${os.detected.classifier}</jsc.dist.dir>
-        <jsc.include.dir>${project.build.directory}/include/JavaScriptCore</jsc.include.dir>
         <webkit.already.cloned>false</webkit.already.cloned>
-        <skip.native.build>false</skip.native.build>
-        <!-- Empty on macOS/Windows; overridden in package-linux -->
+        <!-- Empty on macOS; overridden in package-linux and package-windows -->
         <cmake.icu.args></cmake.icu.args>
         <cmake.extra.args></cmake.extra.args>
     </properties>
@@ -64,9 +62,8 @@
                                         <argument>-c</argument>
                                         <!-- @formatter:off -->
                                         <argument>
-                                            mkdir -p "${jsc.dist.dir}" "${jsc.include.dir}" &amp;&amp;
-                                            cp -f "${jsc.build.dir}/lib/JavaScriptCore.framework/Versions/1.0.0/JavaScriptCore" "${jsc.dist.dir}/libJavaScriptCore.dylib" &amp;&amp;
-                                            cp -RL "${jsc.build.dir}/JavaScriptCore.framework/Headers/" "${jsc.include.dir}/"
+                                            mkdir -p "${jsc.dist.dir}" &amp;&amp;
+                                            cp -f "${jsc.build.dir}/lib/JavaScriptCore.framework/Versions/1.0.0/JavaScriptCore" "${jsc.dist.dir}/libJavaScriptCore.dylib"
                                         </argument>
                                         <!-- @formatter:on -->
                                     </arguments>
@@ -171,7 +168,7 @@
             </build>
         </profile>
 
-        <!-- Windows Packaging -->
+        <!-- Windows Packaging + vcpkg Static ICU -->
         <profile>
             <id>package-windows</id>
             <activation>
@@ -179,6 +176,12 @@
                     <family>windows</family>
                 </os>
             </activation>
+            <properties>
+                <!-- Pass vcpkg toolchain & static-md triplet when -Dvcpkg.toolchain.file is set -->
+                <!-- @formatter:off -->
+                <cmake.icu.args>-DCMAKE_TOOLCHAIN_FILE=${vcpkg.toolchain.file} -DVCPKG_TARGET_TRIPLET=x64-windows-static-md</cmake.icu.args>
+                <!-- @formatter:on -->
+            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -215,6 +218,9 @@
         <!-- Attach all collected platform JARs during CI release deploy -->
         <profile>
             <id>publish-all-natives</id>
+            <properties>
+                <webkit.already.cloned>true</webkit.already.cloned>
+            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -229,29 +235,30 @@
                                     <goal>attach-artifact</goal>
                                 </goals>
                                 <configuration>
+                                    <!-- @formatter:off -->
                                     <artifacts>
                                         <artifact>
-                                            <file>
-                                                ${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-osx-aarch_64.jar
-                                            </file>
+                                            <file>${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-osx-aarch_64.jar</file>
                                             <type>jar</type>
                                             <classifier>osx-aarch_64</classifier>
                                         </artifact>
                                         <artifact>
-                                            <file>
-                                                ${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-linux-x86_64.jar
-                                            </file>
+                                            <file>${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-linux-x86_64.jar</file>
                                             <type>jar</type>
                                             <classifier>linux-x86_64</classifier>
                                         </artifact>
                                         <artifact>
-                                            <file>
-                                                ${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-linux-aarch_64.jar
-                                            </file>
+                                            <file>${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-linux-aarch_64.jar</file>
                                             <type>jar</type>
                                             <classifier>linux-aarch_64</classifier>
                                         </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/collected-natives/${project.artifactId}-${parent.version}-windows-x86_64.jar</file>
+                                            <type>jar</type>
+                                            <classifier>windows-x86_64</classifier>
+                                        </artifact>
                                     </artifacts>
+                                    <!-- @formatter:on -->
                                 </configuration>
                             </execution>
                         </executions>
@@ -350,10 +357,9 @@
                         </goals>
                         <configuration>
                             <executable>cmake</executable>
-                            <commandlineArgs>-S ${webkit.src.dir} -B ${jsc.build.dir} -G Ninja -DPORT=JSCOnly -DCMAKE_BUILD_TYPE=Release
-                                -DENABLE_STATIC_JSC=OFF -DUSE_SYSTEM_MALLOC=ON -DENABLE_FTL_JIT=ON -DENABLE_API_TESTS=OFF -DENABLE_TOOLS=OFF
-                                -DENABLE_IPC_TESTING_SWIFT=OFF -DENABLE_BACK_FORWARD_LIST_SWIFT=OFF ${cmake.icu.args} ${cmake.extra.args}
-                            </commandlineArgs>
+                            <!-- @formatter:off -->
+                            <commandlineArgs>-S ${webkit.src.dir} -B ${jsc.build.dir} -G Ninja -DPORT=JSCOnly -DCMAKE_BUILD_TYPE=Release -DENABLE_STATIC_JSC=OFF -DUSE_SYSTEM_MALLOC=ON -DENABLE_FTL_JIT=ON -DENABLE_API_TESTS=OFF -DENABLE_TOOLS=OFF -DENABLE_IPC_TESTING_SWIFT=OFF -DENABLE_BACK_FORWARD_LIST_SWIFT=OFF ${cmake.icu.args} ${cmake.extra.args}</commandlineArgs>
+                            <!-- @formatter:on -->
                             <skip>${skip.native.build}</skip>
                         </configuration>
                     </execution>
@@ -380,7 +386,6 @@
                     </execution>
                 </executions>
             </plugin>
-
         </plugins>
     </build>
 </project>
