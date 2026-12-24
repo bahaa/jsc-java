@@ -224,7 +224,7 @@ jobs:
           dumpbin /dependents $dll
 
       - name: Upload native JAR artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jsc-native-${{ matrix.classifier }}
           path: jsc-native/target/jsc-native-*-${{ matrix.classifier }}.jar
