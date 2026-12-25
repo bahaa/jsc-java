@@ -248,7 +248,7 @@ jobs:
       - name: Set up Java 25 & Maven credentials
         uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: liberica
           java-version: '25'
           cache: maven
           # For GitHub Packages:
