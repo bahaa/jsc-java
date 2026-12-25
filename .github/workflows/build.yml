@@ -47,7 +47,7 @@ jobs:
 
       - name: Restore Maven cache
         id: maven-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
@@ -79,7 +79,7 @@ jobs:
       - name: Restore static ICU cache (Linux)
         id: icu-cache
         if: runner.os == 'Linux'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ github.workspace }}/.icu-static
           key: icu-static-${{ matrix.classifier }}-79.1
@@ -106,7 +106,7 @@ jobs:
 
       - name: Save static ICU cache (Linux)
         if: runner.os == 'Linux' && steps.build-icu-linux.outcome == 'success' && steps.icu-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ github.workspace }}/.icu-static
           key: ${{ steps.icu-cache.outputs.cache-primary-key }}
@@ -123,7 +123,7 @@ jobs:
       - name: Restore vcpkg static ICU cache (Windows)
         id: vcpkg-cache
         if: runner.os == 'Windows'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: C:\vcpkg\installed
           key: vcpkg-icu-windows-x64-static-md-v1
@@ -141,7 +141,7 @@ jobs:
 
       - name: Save vcpkg static ICU cache (Windows)
         if: runner.os == 'Windows' && steps.build-icu-windows.outcome == 'success' && steps.vcpkg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: C:\vcpkg\installed
           key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
@@ -155,7 +155,7 @@ jobs:
 
       - name: Restore WebKit source & build cache
         id: webkit-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             jsc-native/.webkit-cache
@@ -190,7 +190,7 @@ jobs:
         if: |
           (steps.build-linux.outcome == 'success' || steps.build-macos.outcome == 'success' || steps.build-windows.outcome == 'success') &&
           steps.webkit-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             jsc-native/.webkit-cache
@@ -201,7 +201,7 @@ jobs:
         if: |
           (steps.build-linux.outcome == 'success' || steps.build-macos.outcome == 'success' || steps.build-windows.outcome == 'success') &&
           steps.maven-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.m2/repository
           key: ${{ steps.maven-cache.outputs.cache-primary-key }}
